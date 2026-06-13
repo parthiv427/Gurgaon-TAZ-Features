@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gurgaon TAZ Feature Dictionary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans h-screen flex flex-col overflow-hidden">
+
+<div id="app" class="flex flex-col h-full max-w-6xl mx-auto w-full bg-white shadow-xl border-x border-slate-200">
+    
+    <header class="bg-slate-900 text-white p-5 flex justify-between items-end">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight">TAZ Feature Dictionary</h1>
+            <p class="text-slate-400 text-sm mt-1">Interactive explorer for 993 TAZ proxy variables</p>
+        </div>
+        <div class="text-sm font-mono bg-slate-800 px-3 py-1 rounded text-slate-300">
+            Total Features: {{ totalFeatures }}
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <aside class="w-64 bg-slate-50 border-r border-slate-200 flex flex-col">
+            <div class="p-3 bg-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">Categories</div>
+            <nav class="flex-1 overflow-y-auto">
+                <button 
+                    v-for="(group, category) in groupedFeatures" 
+                    :key="category"
+                    @click="activeCategory = category"
+                    :class="['w-full text-left px-4 py-3 text-sm font-medium border-b border-slate-100 transition-colors', 
+                             activeCategory === category ? 'bg-blue-50 text-blue-700 border-l-4 border-l-blue-600' : 'hover:bg-slate-100 text-slate-600 border-l-4 border-l-transparent']"
+                >
+                    {{ category }}
+                    <span class="float-right text-xs bg-slate-200 text-slate-500 rounded-full px-2 py-0.5">{{ group.length }}</span>
+                </button>
+            </nav>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-white">
+            <h2 class="text-xl font-semibold mb-4 text-slate-800 border-b pb-2">{{ activeCategory }}</h2>
+            
+            <div class="space-y-3">
+                <div 
+                    v-for="feature in groupedFeatures[activeCategory]" 
+                    :key="feature.name"
+                    class="border border-slate-200 rounded-lg overflow-hidden transition-all duration-200"
+                    :class="activeFeature === feature.name ? 'ring-2 ring-blue-500 shadow-md' : 'hover:border-slate-300 hover:shadow-sm'"
+                >
+                    <button 
+                        @click="toggleFeature(feature.name)"
+                        class="w-full text-left px-4 py-3 bg-white flex justify-between items-center focus:outline-none"
+                    >
+                        <span class="font-mono text-sm font-bold text-slate-700">{{ feature.name }}</span>
+                        <svg :class="{'rotate-180': activeFeature === feature.name}" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                    
+                    <transition name="fade">
+                        <div v-if="activeFeature === feature.name" class="px-4 py-3 bg-slate-50 border-t border-slate-100 text-sm text-slate-600 leading-relaxed">
+                            {{ feature.desc }}
+                        </div>
+                    </transition>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    const { createApp } = Vue;
+
+    const allFeatures = [
+        // Identifiers & Ground Truth
+        { category: 'Metadata', name: 'TAZ_ID', desc: 'The unique numerical identifier assigned to each of the 993 Traffic Analysis Zones in Gurgaon.' },
+        { category: 'Metadata', name: 'is_urban_village', desc: 'The binary ground-truth flag (1 = Urban Village, 0 = Other) derived from the official 64 villages KML file.' },
+        
+        // Demographics & Scale
+        { category: 'Demographics & Area', name: 'Area_Sq.Km', desc: 'The total geographical area of the zone in square kilometers.' },
+        { category: 'Demographics & Area', name: 'Pop_sum', desc: 'The absolute total estimated population living within the TAZ boundary.' },
+        { category: 'Demographics & Area', name: 'PopDensity', desc: 'Population per square kilometer. Extreme high values are a primary indicator for dense urban villages.' },
+        
+        // Buildings (Counts & Density)
+        { category: 'Building Morphology', name: 'building_count', desc: 'The raw count of individual building footprints detected in the zone.' },
+        { category: 'Building Morphology', name: 'building_count_h_0_10', desc: 'Count of low-rise buildings (0 to 10 meters tall, approx. 1-3 floors). High counts indicate unplanned or dense residential areas.' },
+        { category: 'Building Morphology', name: 'building_count_h_10_30', desc: 'Count of mid-rise buildings (10 to 30 meters tall, approx. 4-9 floors). Standard for middle-income planned residential sectors.' },
+        { category: 'Building Morphology', name: 'building_count_h_30_60', desc: 'Count of high-rise buildings (30 to 60 meters tall, approx. 10-18 floors).' },
+        { category: 'Building Morphology', name: 'building_count_h_gt_60', desc: 'Count of skyscrapers (>60 meters). A strong proxy for high-income luxury condominiums and major corporate IT parks.' },
+        { category: 'Building Morphology', name: 'building_count_h_0_10_per_sqkm', desc: 'Density of low-rise buildings per square km. The strongest mathematical indicator of an urban village when combined with population density.' },
+        { category: 'Building Morphology', name: 'building_count_h_10_30_per_sqkm', desc: 'Density of mid-rise buildings per square km.' },
+        { category: 'Building Morphology', name: 'building_count_h_30_60_per_sqkm', desc: 'Density of high-rise buildings per square km.' },
+        { category: 'Building Morphology', name: 'building_count_h_gt_60_per_sqkm', desc: 'Density of skyscrapers per square km.' },
+        
+        // Buildings (Statistics)
+        { category: 'Building Statistics', name: 'height_mean', desc: 'The average building height across the entire TAZ.' },
+        { category: 'Building Statistics', name: 'height_max', desc: 'The height of the tallest building in the zone.' },
+        { category: 'Building Statistics', name: 'height_std', desc: 'Standard deviation of building heights. High variance means a mix of small shops and tall apartments (mixed-use). Low variance means uniform construction (planned tracts or pure slums).' },
+        { category: 'Building Statistics', name: 'height_iqr', desc: 'Interquartile range of building heights, showing the spread of the middle 50% of buildings, removing extreme outliers.' },
+        
+        // Economic POIs
+        { category: 'Points of Interest (Economic)', name: 'poi_commercial_stores', desc: 'Count of retail shops, markets, and local vendors. High numbers often map to middle-income residential areas with integrated street commerce.' },
+        { category: 'Points of Interest (Economic)', name: 'poi_offices', desc: 'Count of corporate and business offices. The defining feature for categorizing a zone as a Commercial/IT Hub.' },
+        { category: 'Points of Interest (Economic)', name: 'poi_finance', desc: 'Count of banks, ATMs, and financial institutions.' },
+        { category: 'Points of Interest (Economic)', name: 'poi_storage', desc: 'Count of warehouses and storage depots. The defining feature for categorizing a zone as Industrial.' },
+        { category: 'Points of Interest (Economic)', name: 'poi_goods_store', desc: 'Count of wholesale or industrial goods facilities. Correlates heavily with logistics and industrial zones.' },
+        { category: 'Points of Interest (Economic)', name: 'poi_farms', desc: 'Count of agricultural/farm POIs. Indicates rural periphery zones.' },
+        
+        // Transit POIs
+        { category: 'Points of Interest (Transit)', name: 'bus_stop_count', desc: 'Count of physical bus stops mapped within the zone.' },
+        { category: 'Points of Interest (Transit)', name: 'poi_public_transport', desc: 'Count of transit nodes including metro stations, bus terminals, and auto stands.' },
+        { category: 'Points of Interest (Transit)', name: 'poi_transportation', desc: 'Broader category including freight, depots, and transport logistics infrastructure.' },
+        { category: 'Points of Interest (Transit)', name: 'poi_parking', desc: 'Count of designated parking areas. High counts often correlate with Commercial Hubs and High-Income residential.' },
+        
+        // Social POIs
+        { category: 'Points of Interest (Social)', name: 'poi_health', desc: 'Count of hospitals, clinics, and pharmacies.' },
+        { category: 'Points of Interest (Social)', name: 'poi_education', desc: 'Count of universities, colleges, and major educational institutes.' },
+        { category: 'Points of Interest (Social)', name: 'poi_other_schools', desc: 'Count of local K-12 schools and smaller learning centers.' },
+        { category: 'Points of Interest (Social)', name: 'poi_religious', desc: 'Count of temples, mosques, churches, and other religious sites.' },
+        { category: 'Points of Interest (Social)', name: 'poi_food', desc: 'Count of restaurants, cafes, and food stalls.' },
+        { category: 'Points of Interest (Social)', name: 'poi_fun_places', desc: 'Count of entertainment venues, cinemas, and recreation centers.' },
+        { category: 'Points of Interest (Social)', name: 'poi_public_facilities', desc: 'Count of civic facilities like community centers and post offices.' },
+        { category: 'Points of Interest (Social)', name: 'poi_total', desc: 'The absolute total count of all mapped POIs in the zone. High overall totals indicate urban density.' },
+
+        // Roads
+        { category: 'Road Infrastructure', name: 'road_trunk', desc: 'Count of major national highway segments (e.g., NH-48) passing through the zone.' },
+        { category: 'Road Infrastructure', name: 'road_primary', desc: 'Count of major city arterials and sector dividing roads.' },
+        { category: 'Road Infrastructure', name: 'road_secondary', desc: 'Count of secondary connecting roads.' },
+        { category: 'Road Infrastructure', name: 'road_residential', desc: 'Count of standard neighborhood streets. Indicates planned residential layout.' },
+        { category: 'Road Infrastructure', name: 'road_unclassified', desc: 'Count of narrow, informal, or unplanned streets. Extreme high counts relative to area are heavily associated with Urban Villages.' },
+        { category: 'Road Infrastructure', name: 'road_living_street', desc: 'Count of shared space streets primarily meant for pedestrians and slow traffic.' },
+        { category: 'Road Infrastructure', name: 'road_service', desc: 'Count of access roads to commercial buildings or alleys.' },
+        { category: 'Road Infrastructure', name: 'road_track', desc: 'Count of unpaved tracks or dirt roads. Indicates rural or under-construction periphery.' },
+        { category: 'Road Infrastructure', name: 'road_footway', desc: 'Count of pedestrian-only paths.' },
+        { category: 'Road Infrastructure', name: 'road_total', desc: 'Total sum of all road segments in the zone.' }
+    ];
+
+    createApp({
+        data() {
+            return {
+                features: allFeatures,
+                activeCategory: 'Demographics & Area',
+                activeFeature: null
+            }
+        },
+        computed: {
+            totalFeatures() {
+                return this.features.length;
+            },
+            groupedFeatures() {
+                return this.features.reduce((acc, feature) => {
+                    if (!acc[feature.category]) {
+                        acc[feature.category] = [];
+                    }
+                    acc[feature.category].push(feature);
+                    return acc;
+                }, {});
+            }
+        },
+        methods: {
+            toggleFeature(featureName) {
+                this.activeFeature = this.activeFeature === featureName ? null : featureName;
+            }
+        }
+    }).mount('#app')
+</script>
+
+</body>
+</html>
